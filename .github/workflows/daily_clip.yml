@@ -31,7 +31,7 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          pip install -U yt-dlp requests rich instagrapi Pillow pybalt
+          pip install -U "yt-dlp[default]" requests rich instagrapi Pillow pybalt
 
       - name: Restore clipped episode history
         uses: actions/cache@v4
