@@ -50,6 +50,7 @@ jobs:
           IG_PASSWORD: ${{ secrets.IG_PASSWORD }}
           COBALT_API_URL: ${{ secrets.COBALT_API_URL }}
           IG_SESSION_JSON: ${{ secrets.IG_SESSION_JSON }}
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
         run: |
           python3 -c '
           import os
@@ -64,6 +65,13 @@ jobs:
               print("Injected .ig_session.json (" + str(len(sess)) + " bytes)")
           else:
               print("WARNING: IG_SESSION_JSON secret is empty!")
+          ytc = os.environ.get("YT_COOKIES", "").strip()
+          if ytc:
+              with open("yt_cookies.txt", "w") as f:
+                  f.write(ytc)
+              with open(".env", "a") as f:
+                  f.write("YT_COOKIES=yt_cookies.txt\n")
+              print("Injected yt_cookies.txt")
           '
 
       - name: Run daily cartoon clipper & Instagram uploader
