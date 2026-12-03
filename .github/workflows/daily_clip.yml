@@ -1,0 +1,72 @@
+name: Daily Cartoon Clip & Instagram Upload
+
+on:
+  schedule:
+    # Runs once a day at 9:00 AM IST (03:30 UTC).
+    # For 9:00 AM UTC instead, change to: '0 9 * * *'
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  clip-and-upload:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout private clipper repo (keeps clip.py & upload.py hidden)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.PRIVATE_CLIPPER_REPO }}
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: clipper
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system dependencies (ffmpeg, fonts, nodejs)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fontconfig fonts-dejavu-core nodejs
+
+      - name: Install Python dependencies
+        run: |
+          pip install -U yt-dlp requests rich instagrapi Pillow
+
+      - name: Restore clipped episode history
+        uses: actions/cache@v4
+        with:
+          path: clipper/done_ids.txt
+          key: cartoon-history-${{ github.run_id }}
+          restore-keys: |
+            cartoon-history-
+
+      - name: Inject hidden .env & Instagram session from Secrets
+        working-directory: clipper
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          IG_USERNAME: ${{ secrets.IG_USERNAME }}
+          IG_PASSWORD: ${{ secrets.IG_PASSWORD }}
+          COBALT_API_URL: ${{ secrets.COBALT_API_URL }}
+          IG_SESSION_JSON: ${{ secrets.IG_SESSION_JSON }}
+        run: |
+          python3 -c '
+          import os
+          with open(".env", "w") as f:
+              for k in ("GROQ_API_KEY", "GEMINI_API_KEY", "IG_USERNAME", "IG_PASSWORD", "COBALT_API_URL"):
+                  if os.environ.get(k):
+                      f.write(f"{k}={os.environ[k]}\n")
+          sess = os.environ.get("IG_SESSION_JSON", "").strip()
+          if sess:
+              with open(".ig_session.json", "w") as f:
+                  f.write(sess)
+              print("Injected .ig_session.json (" + str(len(sess)) + " bytes)")
+          else:
+              print("WARNING: IG_SESSION_JSON secret is empty!")
+          '
+
+      - name: Run daily cartoon clipper & Instagram uploader
+        working-directory: clipper
+        run: |
+          python3 auto_daily.py
